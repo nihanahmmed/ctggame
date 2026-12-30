@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Chattogram Flyover 3D Duel</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
+      touch-action: none; user-select: none;
+    }
+    #gameCanvas { display: block; width: 100%; height: 100%; }
+
+    #hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; gap: 10px; z-index: 10;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 8px 14px; border-radius: 12px; font-size: 13px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .pill b { font-size: 15px; }
+    #myScore { color: #38bdf8; }
+    #opScore { color: #fbbf24; }
+    #distEl { color: #4ade80; }
+    #roomBadge { color: #fbbf24; font-weight: 700; letter-spacing: 1px; }
+
+    #overlay {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, rgba(15,23,42,0.55), rgba(15,23,42,0.82));
+      backdrop-filter: blur(4px); z-index: 20; padding: 16px;
+    }
+    #panel {
+      width: 100%; max-width: 440px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 18px; padding: 24px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+    #panel h1 { font-size: 24px; margin-bottom: 6px; letter-spacing: -0.3px; }
+    #panel p.sub { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.45; }
+    #loadBarWrap {
+      width: 100%; height: 8px; background: #1e293b; border-radius: 99px;
+      overflow: hidden; margin: 10px 0 6px;
+    }
+    #loadBar { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width .15s; }
+    #status { font-size: 13px; color: #cbd5e1; min-height: 20px; margin-bottom: 14px; }
+
+    .btnRow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+    button, input {
+      border: none; border-radius: 10px; padding: 11px 16px; font-size: 14px; font-weight: 700;
+    }
+    button { cursor: pointer; transition: transform .08s, filter .12s; }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input {
+      width: 120px; text-align: center; text-transform: uppercase;
+      background: #1e293b; color: #fff; border: 1px solid #475569; letter-spacing: 2px;
+    }
+    .primary { background: #38bdf8; color: #0f172a; }
+    .green { background: #4ade80; color: #0f172a; }
+    .amber { background: #fbbf24; color: #0f172a; }
+    .ghost { background: #334155; color: #f8fafc; }
+
+    #resultBanner {
+      font-size: 20px; font-weight: 800; color: #fbbf24; margin-bottom: 10px; display: none;
+    }
+
+    #touchControls {
+      position: fixed; bottom: 18px; left: 16px; right: 16px;
+      display: none; justify-content: space-between; pointer-events: none; z-index: 15;
+    }
+    .touchBtn {
+      pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.28);
+      color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center;
+    }
+    .touchGroup { display: flex; gap: 10px; }
+    @media (pointer: coarse) { #touchControls { display: flex; } }
+
+    #hint {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; color: rgba(248,250,252,0.75);
+      background: rgba(15,23,42,0.55); padding: 5px 12px; border-radius: 99px;
+      pointer-events: none; z-index: 9;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="pill">
+      <div>You: <b id="myScore">0</b></div>
+      <div>Friend: <b id="opScore">-</b></div>
+      <div>Left: <b id="distEl">760m</b></div>
+    </div>
+    <div class="pill" id="rightHud">
+      <span id="landmarkEl">WASA → GEC → 2 No Gate</span>
+      <span id="roomBadge"></span>
+    </div>
+  </div>
+
+  <div id="hint">A / D or ← / → to switch lanes &nbsp;•&nbsp; Space / ↑ / W to Jump (Double Jump!)</div>
+
+  <div id="touchControls">
+    <div class="touchGroup">
+      <button class="touchBtn" id="tLeft">◀</button>
+      <button class="touchBtn" id="tRight">▶</button>
+    </div>
+    <button class="touchBtn" id="tJump" style="width:74px;height:74px;background:rgba(56,189,248,0.85);color:#0f172a;font-size:15px;">JUMP</button>
+  </div>
+
+  <div id="overlay">
+    <div id="panel">
+      <h1>Chattogram Flyover 3D</h1>
+      <p class="sub">Race from <b>WASA</b> past <b>GEC Circle &amp; Sanmar Ocean City</b> to <b>2 No Gate</b> using your real Blender 3D city!</p>
+      <div id="loadBarWrap"><div id="loadBar"></div></div>
+      <div id="resultBanner"></div>
+      <div id="status">Loading city.glb (3D Chattogram)...</div>
+
+      <div class="btnRow">
+        <button class="primary" id="btnSolo" disabled>Solo Race</button>
+        <button class="green" id="btnCreate" disabled>Create Room</button>
+      </div>
+      <div class="btnRow">
+        <input id="roomInput" maxlength="5" placeholder="CODE" />
+        <button class="amber" id="btnJoin" disabled>Join</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const START_X = -380;
+    const FINISH_X = 380;
+    const LANES = [-3.6, -1.9, 1.9, 3.6];
+    const PREFIX = 'ctgfly';
+    const GRAVITY = 38;
+    const JUMP_VEL = 14.5;
+
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.32;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9ec9ee);
+    scene.fog = new THREE.Fog(0xbad6ef, 180, 720);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 1200);
+    camera.position.set(START_X - 18, 22, 0);
+
+    // Bright sunny Chattogram daylight
+    const hemi = new THREE.HemisphereLight(0xeef6ff, 0x9ca3af, 1.75);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff4d6, 2.0);
+    sun.position.set(160, 260, 140);
+    scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xbae6fd, 0.65);
+    fill.position.set(-160, 120, -140);
+    scene.add(fill);
+
+    // Finish arch above the flyover
+    const finishGroup = new THREE.Group();
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x166534, emissiveIntensity: 0.6 });
+    const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), archMat);
+    leftPost.position.set(0, 4.5, -5.0);
+    const rightPost = leftPost.clone();
+    rightPost.position.z = 5.0;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 11.2), archMat);
+    topBar.position.set(0, 8.8, 0);
+    finishGroup.add(leftPost, rightPost, topBar);
+    finishGroup.position.set(FINISH_X, 8.4, 0);
+    scene.add(finishGroup);
+
+    // Stylized 3D Runner Builder
+    function makeRunner(jerseyColor) {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xd9a074 });
+      const jersey = new THREE.MeshStandardMaterial({ color: jerseyColor, roughness: 0.45 });
+      const pants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.75), jersey);
+      torso.position.y = 1.35;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skin);
+      head.position.y = 2.02;
+
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.24), pants);
+      legL.position.set(0, 0.55, -0.19);
+      const legR = legL.clone();
+      legR.position.z = 0.19;
+
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.68, 0.2), jersey);
+      armL.position.set(0, 1.32, -0.49);
+      const armR = armL.clone();
+      armR.position.z = 0.49;
+
+      g.add(torso, head, legL, legR, armL, armR);
+      g.userData = { legL, legR, armL, armR };
+      // Face +X
+      return g;
+    }
+
+    const meMesh = makeRunner(0x38bdf8);
+    const opMesh = makeRunner(0xfbbf24);
+    opMesh.visible = false;
+    scene.add(meMesh, opMesh);
+
+    // Dynamic props (obstacles & coins)
+    const courseGroup = new THREE.Group();
+    scene.add(courseGroup);
+    let obstacles = [];
+    let coins = [];
+
+    const barMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x7f1d1d, emissiveIntensity: 0.35, roughness: 0.4 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.2 });
+
+    let deckY = 8.4;
+    let cityLoaded = false;
+
+    const overlay = document.getElementById('overlay');
+    const loadBar = document.getElementById('loadBar');
+    const statusEl = document.getElementById('status');
+    const resultBanner = document.getElementById('resultBanner');
+    const myScoreEl = document.getElementById('myScore');
+    const opScoreEl = document.getElementById('opScore');
+    const distEl = document.getElementById('distEl');
+    const landmarkEl = document.getElementById('landmarkEl');
+    const roomBadge = document.getElementById('roomBadge');
+    const roomInput = document.getElementById('roomInput');
+    const btnSolo = document.getElementById('btnSolo');
+    const btnCreate = document.getElementById('btnCreate');
+    const btnJoin = document.getElementById('btnJoin');
+
+    const loader = new GLTFLoader();
+    loader.load(
+      './city.glb',
+      (gltf) => {
+        const city = gltf.scene;
+        scene.add(city);
+        city.updateMatrixWorld(true);
+
+        // Raycast down onto FlyoverGirder880m to find exact deck Y & lift dark asphalt slightly
+        const rc = new THREE.Raycaster();
+        let girder = null;
+        city.traverse((obj) => {
+          if (obj.isMesh && obj.name.includes('FlyoverGirder')) {
+            girder = obj;
+            if (obj.material && obj.material.color) {
+              obj.material.color.setHex(0x6b7280);
+              obj.material.roughness = 0.85;
+            }
+          }
+          if (obj.isMesh && obj.name.includes('CityGroundRoads') && obj.material && obj.material.color) {
+            obj.material.color.setHex(0x5b6472);
+          }
+        });
+        if (girder) {
+          rc.set(new THREE.Vector3(0, 60, -2.5), new THREE.Vector3(0, -1, 0));
+          const hits = rc.intersectObject(girder, true);
+          if (hits.length > 0) deckY = hits[0].point.y;
+        }
+        finishGroup.position.y = deckY;
+        meMesh.position.set(START_X, deckY, LANES[1]);
+        opMesh.position.set(START_X, deckY, LANES[2]);
+
+        cityLoaded = true;
+        loadBar.style.width = '100%';
+        statusEl.textContent = 'Ready! Choose Solo Race or Create / Join a Room.';
+        btnSolo.disabled = false;
+        btnCreate.disabled = false;
+        btnJoin.disabled = false;
+      },
+      (xhr) => {
+        if (xhr.total) {
+          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+          loadBar.style.width = pct + '%';
+          statusEl.textContent = `Loading 3D Chattogram... ${pct}%`;
+        }
+      },
+      (err) => {
+        console.error(err);
+        statusEl.textContent = 'Failed to load city.glb. Make sure you run via a local web server.';
+      }
+    );
+
+    // Seeded PRNG so both players get identical obstacles & coins
+    let rngSeed = 12345;
+    function nextRand() {
+      rngSeed |= 0; rngSeed = (rngSeed + 0x6D2B79F5) | 0;
+      let t = Math.imul(rngSeed ^ (rngSeed >>> 15), 1 | rngSeed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+
+    function buildCourse(seed) {
+      while (courseGroup.children.length) courseGroup.remove(courseGroup.children[0]);
+      obstacles = [];
+      coins = [];
+      rngSeed = seed;
+
+      for (let x = START_X + 40; x < FINISH_X - 24; x += 22 + Math.floor(nextRand() * 14)) {
+        const laneIdx = Math.floor(nextRand() * LANES.length);
+        const z = LANES[laneIdx];
+        const isTall = nextRand() > 0.72;
+        const w = 1.0, h = isTall ? 1.85 : 1.15, d = 1.55;
+
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), barMat);
+        bar.position.set(x, deckY + h / 2, z);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.25, d + 0.04), stripeMat);
+        stripe.position.set(0, h * 0.2, 0);
+        bar.add(stripe);
+        courseGroup.add(bar);
+        obstacles.push({ x, z, w, h, d, mesh: bar });
+
+        // Place coins in another lane
+        const coinLane = (laneIdx + 1 + Math.floor(nextRand() * (LANES.length - 1))) % LANES.length;
+        const cz = LANES[coinLane];
+        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16), coinMat);
+        coin.rotation.x = Math.PI / 2;
+        coin.position.set(x, deckY + 1.25, cz);
+        courseGroup.add(coin);
+        coins.push({ x, z: cz, y: deckY + 1.25, mesh: coin, taken: false });
+      }
+    }
+
+    // Game & network state
+    let peer = null, conn = null, isHost = false, onlineMode = false;
+    let state = 'idle'; // idle | running | finished
+    let frameCount = 0;
+    let rawScore = 0;
+    const me = { x: START_X, y: deckY, z: LANES[1], vy: 0, lane: 1, jumps: 0, score: 0, speed: 24, finished: false, crashed: false };
+    const op = { x: START_X, y: deckY, z: LANES[2], score: 0, finished: false, crashed: false, seen: false };
+
+    function startMatch(seed, isOnline) {
+      onlineMode = isOnline;
+      buildCourse(seed);
+      state = 'running';
+      frameCount = 0;
+      rawScore = 0;
+      me.x = START_X; me.y = deckY; me.lane = 1; me.z = LANES[1]; me.vy = 0;
+      me.jumps = 0; me.score = 0; me.speed = 24; me.finished = false; me.crashed = false;
+      op.x = START_X; op.y = deckY; op.z = LANES[2]; op.score = 0; op.finished = false; op.crashed = false; op.seen = isOnline;
+      opMesh.visible = isOnline;
+      meMesh.position.set(me.x, me.y, me.z);
+      opMesh.position.set(op.x, op.y, op.z);
+      overlay.style.display = 'none';
+      resultBanner.style.display = 'none';
+      myScoreEl.textContent = '0';
+      opScoreEl.textContent = isOnline ? '0' : '-';
+    }
+
+    function send(data) {
+      if (conn && conn.open) conn.send(data);
+    }
+
+    function endMatch(message) {
+      state = 'finished';
+      overlay.style.display = 'flex';
+      resultBanner.style.display = 'block';
+      resultBanner.textContent = message;
+      statusEl.textContent = onlineMode
+        ? (isHost ? 'Click Create Room or Solo Race to play again.' : 'Waiting for host or click Solo Race.')
+        : 'Want to beat your score or invite a friend?';
+    }
+
+    function checkRaceEnd() {
+      if (!onlineMode) {
+        if (me.finished) endMatch(`Finished! Score: ${me.score} 🎉`);
+        else if (me.crashed) endMatch(`Crashed! Score: ${me.score}`);
+        return;
+      }
+      if (me.finished && !op.finished) {
+        endMatch(`You Won! 🎉 (${me.score} vs ${op.score})`);
+      } else if (op.finished && !me.finished) {
+        endMatch(`Friend Won! (${me.score} vs ${op.score})`);
+      } else if (me.crashed && op.crashed) {
+        const msg = me.score > op.score ? 'You Win on Score! 🎉' : (op.score > me.score ? 'Friend Wins on Score!' : "It's a Tie!");
+        endMatch(`${msg} (${me.score} vs ${op.score})`);
+      }
+    }
+
+    function bindConn(c) {
+      conn = c;
+      conn.on('open', () => {
+        statusEl.textContent = 'Connected! Launching race...';
+        if (isHost) {
+          const seed = Math.floor(Math.random() * 999999);
+          send({ type: 'start', seed });
+          startMatch(seed, true);
+        }
+      });
+      conn.on('data', (d) => {
+        if (d.type === 'start') startMatch(d.seed, true);
+        if (d.type === 'state') {
+          op.x = d.x; op.y = d.y; op.z = d.z; op.score = d.score;
+          op.finished = d.finished; op.crashed = d.crashed; op.seen = true;
+          opScoreEl.textContent = d.score;
+          if (state === 'running') checkRaceEnd();
+        }
+      });
+      conn.on('close', () => {
+        onlineMode = false;
+        opMesh.visible = false;
+        roomBadge.textContent = '';
+      });
+    }
+
+    function genCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+    }
+
+    btnSolo.onclick = () => startMatch(Math.floor(Math.random() * 999999), false);
+
+    btnCreate.onclick = () => {
+      if (peer) peer.destroy();
+      const code = genCode();
+      isHost = true;
+      roomBadge.textContent = 'ROOM ' + code;
+      statusEl.textContent = `Room "${code}" ready! Share this code with your friend.`;
+      peer = new Peer(PREFIX + code);
+      peer.on('connection', bindConn);
+      peer.on('error', (e) => { statusEl.textContent = 'Network error: ' + e.type; });
+    };
+
+    btnJoin.onclick = () => {
+      const code = roomInput.value.trim().toUpperCase();
+      if (code.length < 4) { statusEl.textContent = 'Enter a valid 5-character room code.'; return; }
+      if (peer) peer.destroy();
+      isHost = false;
+      roomBadge.textContent = 'ROOM ' + code;
+      statusEl.textContent = `Joining ${code}...`;
+      peer = new Peer();
+      peer.on('open', () => bindConn(peer.connect(PREFIX + code)));
+      peer.on('error', (e) => { statusEl.textContent = 'Join failed: ' + e.type; });
+    };
+
+    // Controls
+    function moveLane(dir) {
+      if (state !== 'running' || me.crashed || me.finished) return;
+      me.lane = Math.max(0, Math.min(LANES.length - 1, me.lane + dir));
+    }
+    function doJump() {
+      if (state !== 'running' || me.crashed || me.finished) return;
+      if (me.jumps < 2) { me.vy = JUMP_VEL; me.jumps++; }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); doJump(); }
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) { e.preventDefault(); moveLane(-1); }
+      if (['ArrowRight', 'KeyD'].includes(e.code)) { e.preventDefault(); moveLane(1); }
+    });
+    document.getElementById('tLeft').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(-1); });
+    document.getElementById('tRight').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(1); });
+    document.getElementById('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+
+    function animateLimbs(mesh, t, active) {
+      const { legL, legR, armL, armR } = mesh.userData;
+      const swing = active ? Math.sin(t * 14) * 0.75 : 0;
+      legL.rotation.z = swing;
+      legR.rotation.z = -swing;
+      armL.rotation.z = -swing * 0.85;
+      armR.rotation.z = swing * 0.85;
+    }
+
+    function updateLandmark(x) {
+      if (x < -120) landmarkEl.textContent = 'Near WASA';
+      else if (x < 110) landmarkEl.textContent = 'GEC Circle • Sanmar Ocean City';
+      else landmarkEl.textContent = 'Approaching 2 No Gate';
+    }
+
+    const clock = new THREE.Clock();
+    function tick() {
+      requestAnimationFrame(tick);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      if (state === 'idle') {
+        // Gentle flyover preview around GEC Circle & Sanmar
+        const angle = elapsed * 0.14;
+        camera.position.set(Math.sin(angle) * 75, 42, Math.cos(angle) * 65);
+        camera.lookAt(0, 12, 0);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (state === 'running' && !me.crashed && !me.finished) {
+        me.speed = Math.min(36, me.speed + dt * 0.35);
+        me.x += me.speed * dt;
+        me.z += (LANES[me.lane] - me.z) * Math.min(1, dt * 12);
+
+        me.vy -= GRAVITY * dt;
+        me.y += me.vy * dt;
+        if (me.y <= deckY) {
+          me.y = deckY; me.vy = 0; me.jumps = 0;
+        }
+
+        rawScore += dt * 20;
+        me.score = Math.floor(rawScore);
+        myScoreEl.textContent = me.score;
+        distEl.textContent = Math.max(0, Math.round(FINISH_X - me.x)) + 'm';
+        updateLandmark(me.x);
+
+        // Collision with obstacles
+        for (const o of obstacles) {
+          if (Math.abs(me.x - o.x) < 0.75 && Math.abs(me.z - o.z) < 0.9 && (me.y - deckY) < o.h - 0.15) {
+            me.crashed = true;
+            send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: false, crashed: true });
+            checkRaceEnd();
+            break;
+          }
+        }
+
+        // Collect coins
+        for (const c of coins) {
+          c.mesh.rotation.z += dt * 3.5;
+          if (!c.taken && Math.abs(me.x - c.x) < 1.4 && Math.abs(me.z - c.z) < 1.1 && Math.abs(me.y + 1.1 - c.y) < 1.6) {
+            c.taken = true;
+            c.mesh.visible = false;
+            rawScore += 50;
+            me.score = Math.floor(rawScore);
+            myScoreEl.textContent = me.score;
+          }
+        }
+
+        // Finish line check
+        if (me.x >= FINISH_X) {
+          me.finished = true;
+          rawScore += 200;
+          me.score = Math.floor(rawScore);
+          myScoreEl.textContent = me.score;
+          send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: true, crashed: false });
+          checkRaceEnd();
+        }
+      }
+
+      // Sync multiplayer every 2 frames
+      frameCount++;
+      if (onlineMode && frameCount % 2 === 0 && state === 'running') {
+        send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: me.finished, crashed: me.crashed });
+      }
+
+      // Update meshes
+      meMesh.position.set(me.x, me.y, me.z);
+      animateLimbs(meMesh, elapsed, state === 'running' && !me.crashed && !me.finished && me.y <= deckY + 0.1);
+
+      if (onlineMode && op.seen) {
+        opMesh.position.lerp(new THREE.Vector3(op.x, op.y, op.z), 0.35);
+        animateLimbs(opMesh, elapsed, !op.crashed && !op.finished);
+      }
+
+      // Smooth chase camera looking ahead along the Chattogram flyover
+      const camTarget = new THREE.Vector3(me.x - 13.5, Math.max(deckY + 6.5, me.y + 6.0), me.z * 0.45);
+      camera.position.lerp(camTarget, Math.min(1, dt * 8));
+      camera.lookAt(me.x + 22, deckY + 2.2, me.z * 0.35);
+
+      renderer.render(scene, camera);
+    }
+    tick();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
