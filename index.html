@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Chattogram Flyover 3D Duel</title>
+  <title>Chattogram 3D Action Free-Roam</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -11,84 +11,108 @@
       background: #0f172a; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc;
       touch-action: none; user-select: none;
     }
-    #gameCanvas { display: block; width: 100%; height: 100%; }
+    #gameCanvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    #gameCanvas:active { cursor: grabbing; }
 
     #hud {
       position: fixed; top: 12px; left: 12px; right: 12px;
       display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; gap: 10px; z-index: 10;
+      pointer-events: none; gap: 8px; z-index: 10; flex-wrap: wrap;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(8px);
       border: 1px solid rgba(148, 163, 184, 0.25);
-      padding: 8px 14px; border-radius: 12px; font-size: 13px;
-      display: flex; align-items: center; gap: 12px;
+      padding: 8px 13px; border-radius: 12px; font-size: 13px;
+      display: flex; align-items: center; gap: 12px; pointer-events: auto;
     }
-    .pill b { font-size: 15px; }
-    #myScore { color: #38bdf8; }
-    #opScore { color: #fbbf24; }
-    #distEl { color: #4ade80; }
-    #roomBadge { color: #fbbf24; font-weight: 700; letter-spacing: 1px; }
+    .hpWrap { width: 92px; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    .hpBar { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width .12s; }
+    #cashEl { color: #fbbf24; font-weight: 800; }
+    #koEl { color: #f43f5e; font-weight: 800; }
+    #roomBadge { color: #38bdf8; font-weight: 700; letter-spacing: 1px; }
+    #soundBtn {
+      background: rgba(51, 65, 85, 0.85); color: #fff; border: none; border-radius: 8px;
+      padding: 5px 9px; font-size: 13px; cursor: pointer; font-weight: 700;
+    }
+
+    #radar {
+      position: fixed; bottom: 14px; left: 14px; width: 132px; height: 132px;
+      border-radius: 50%; background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(56, 189, 248, 0.55); z-index: 10;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4); pointer-events: none;
+    }
+
+    #prompt {
+      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #fbbf24; color: #fef08a;
+      padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 700;
+      display: none; z-index: 12; pointer-events: none; white-space: nowrap;
+    }
+
+    #hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      font-size: 12px; color: rgba(248,250,252,0.88);
+      background: rgba(15,23,42,0.68); padding: 6px 14px; border-radius: 99px;
+      pointer-events: none; z-index: 9; white-space: nowrap;
+    }
+
+    #shopModal {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(15,23,42,0.65); z-index: 25; padding: 16px;
+    }
+    #shopCard {
+      width: 100%; max-width: 340px; background: #0f172a;
+      border: 1px solid #fbbf24; border-radius: 16px; padding: 18px; text-align: center;
+    }
+    #shopCard h2 { font-size: 18px; color: #fbbf24; margin-bottom: 10px; }
+    .shopBtn {
+      width: 100%; margin-top: 8px; padding: 11px; border: none; border-radius: 10px;
+      background: #1e293b; color: #f8fafc; font-weight: 700; font-size: 13px; cursor: pointer;
+      display: flex; justify-content: space-between; border: 1px solid #334155;
+    }
+    .shopBtn:hover { background: #334155; }
 
     #overlay {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: linear-gradient(180deg, rgba(15,23,42,0.55), rgba(15,23,42,0.82));
-      backdrop-filter: blur(4px); z-index: 20; padding: 16px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.48), rgba(15,23,42,0.82));
+      backdrop-filter: blur(4px); z-index: 30; padding: 16px;
     }
     #panel {
-      width: 100%; max-width: 440px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 18px; padding: 24px; text-align: center;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      width: 100%; max-width: 450px; background: rgba(15, 23, 42, 0.93);
+      border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 18px;
+      padding: 24px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
-    #panel h1 { font-size: 24px; margin-bottom: 6px; letter-spacing: -0.3px; }
-    #panel p.sub { font-size: 13px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.45; }
-    #loadBarWrap {
-      width: 100%; height: 8px; background: #1e293b; border-radius: 99px;
-      overflow: hidden; margin: 10px 0 6px;
-    }
+    #panel h1 { font-size: 23px; margin-bottom: 6px; }
+    #panel p.sub { font-size: 13px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.45; }
+    #loadBarWrap { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin: 10px 0 8px; }
     #loadBar { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width .15s; }
-    #status { font-size: 13px; color: #cbd5e1; min-height: 20px; margin-bottom: 14px; }
+    #status { font-size: 13px; color: #cbd5e1; min-height: 20px; margin-bottom: 12px; }
 
-    .btnRow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
-    button, input {
+    .btnRow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+    #panel button, #panel input {
       border: none; border-radius: 10px; padding: 11px 16px; font-size: 14px; font-weight: 700;
     }
-    button { cursor: pointer; transition: transform .08s, filter .12s; }
-    button:hover { filter: brightness(1.08); }
-    button:active { transform: scale(0.96); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    input {
+    #panel button { cursor: pointer; transition: transform .08s, filter .12s; }
+    #panel button:hover { filter: brightness(1.08); }
+    #panel button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #panel input {
       width: 120px; text-align: center; text-transform: uppercase;
       background: #1e293b; color: #fff; border: 1px solid #475569; letter-spacing: 2px;
     }
     .primary { background: #38bdf8; color: #0f172a; }
     .green { background: #4ade80; color: #0f172a; }
     .amber { background: #fbbf24; color: #0f172a; }
-    .ghost { background: #334155; color: #f8fafc; }
-
-    #resultBanner {
-      font-size: 20px; font-weight: 800; color: #fbbf24; margin-bottom: 10px; display: none;
-    }
 
     #touchControls {
-      position: fixed; bottom: 18px; left: 16px; right: 16px;
-      display: none; justify-content: space-between; pointer-events: none; z-index: 15;
+      position: fixed; bottom: 16px; right: 14px; display: none; gap: 8px; z-index: 15;
     }
-    .touchBtn {
-      pointer-events: auto; width: 64px; height: 64px; border-radius: 50%;
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.28);
-      color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center;
+    .tBtn {
+      width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(15, 23, 42, 0.78); color: #fff; font-weight: 800; font-size: 13px;
     }
-    .touchGroup { display: flex; gap: 10px; }
-    @media (pointer: coarse) { #touchControls { display: flex; } }
-
-    #hint {
-      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-      font-size: 12px; color: rgba(248,250,252,0.75);
-      background: rgba(15,23,42,0.55); padding: 5px 12px; border-radius: 99px;
-      pointer-events: none; z-index: 9;
+    @media (pointer: coarse) {
+      #touchControls { display: flex; }
+      #hint { display: none; }
     }
   </style>
 
@@ -104,39 +128,53 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <canvas id="radar" width="132" height="132"></canvas>
 
   <div id="hud">
     <div class="pill">
-      <div>You: <b id="myScore">0</b></div>
-      <div>Friend: <b id="opScore">-</b></div>
-      <div>Left: <b id="distEl">760m</b></div>
+      <div>HP</div>
+      <div class="hpWrap"><div class="hpBar" id="hpBar"></div></div>
+      <div>৳ <span id="cashEl">100</span></div>
+      <div>KO: <span id="koEl">0</span></div>
+      <div>PWR: <b id="pwrEl">1</b></div>
     </div>
-    <div class="pill" id="rightHud">
-      <span id="landmarkEl">WASA → GEC → 2 No Gate</span>
+    <div class="pill">
+      <span id="areaEl">GEC Circle</span>
       <span id="roomBadge"></span>
+      <button id="soundBtn">🔊 SFX</button>
     </div>
   </div>
 
-  <div id="hint">A / D or ← / → to switch lanes &nbsp;•&nbsp; Space / ↑ / W to Jump (Double Jump!)</div>
+  <div id="prompt"></div>
+  <div id="hint">WASD Move • Shift Sprint • Space Jump • F Slap/Fight • V Car/CNG • E Shop • Drag to Look</div>
 
   <div id="touchControls">
-    <div class="touchGroup">
-      <button class="touchBtn" id="tLeft">◀</button>
-      <button class="touchBtn" id="tRight">▶</button>
+    <button class="tBtn" id="tFight" style="background:rgba(244,63,94,0.85);">HIT</button>
+    <button class="tBtn" id="tCar" style="background:rgba(251,191,36,0.85);color:#0f172a;">CAR</button>
+    <button class="tBtn" id="tShop" style="background:rgba(34,197,94,0.85);color:#0f172a;">SHOP</button>
+    <button class="tBtn" id="tJump" style="background:rgba(56,189,248,0.85);color:#0f172a;">JMP</button>
+  </div>
+
+  <div id="shopModal">
+    <div id="shopCard">
+      <h2>🏪 Chattogram Street Shop</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">Your Cash: ৳<b id="shopCash">0</b></p>
+      <button class="shopBtn" id="buyHeal"><span>💊 Tea &amp; Medkit (+50 HP)</span><span>৳40</span></button>
+      <button class="shopBtn" id="buySpeed"><span>⚡ Speed Boost (+25%)</span><span>৳80</span></button>
+      <button class="shopBtn" id="buyPower"><span>🥊 Super Slap (+15 DMG)</span><span>৳120</span></button>
+      <button class="shopBtn" id="closeShop" style="justify-content:center;background:#334155;">Close (E / Esc)</button>
     </div>
-    <button class="touchBtn" id="tJump" style="width:74px;height:74px;background:rgba(56,189,248,0.85);color:#0f172a;font-size:15px;">JUMP</button>
   </div>
 
   <div id="overlay">
     <div id="panel">
-      <h1>Chattogram Flyover 3D</h1>
-      <p class="sub">Race from <b>WASA</b> past <b>GEC Circle &amp; Sanmar Ocean City</b> to <b>2 No Gate</b> using your real Blender 3D city!</p>
+      <h1>Chattogram 3D Action</h1>
+      <p class="sub">Free-roam <b>GEC Circle, Sanmar, WASA &amp; 2 No Gate</b> using your real Blender city! Walk, sprint, slap NPCs, hijack cars/CNGs, shop for upgrades, and play online with friends.</p>
       <div id="loadBarWrap"><div id="loadBar"></div></div>
-      <div id="resultBanner"></div>
       <div id="status">Loading city.glb (3D Chattogram)...</div>
 
       <div class="btnRow">
-        <button class="primary" id="btnSolo" disabled>Solo Race</button>
+        <button class="primary" id="btnSolo" disabled>Play Free-Roam</button>
         <button class="green" id="btnCreate" disabled>Create Room</button>
       </div>
       <div class="btnRow">
@@ -150,146 +188,212 @@
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-    const START_X = -380;
-    const FINISH_X = 380;
-    const LANES = [-3.6, -1.9, 1.9, 3.6];
-    const PREFIX = 'ctgfly';
-    const GRAVITY = 38;
-    const JUMP_VEL = 14.5;
+    const PREFIX = 'ctgact';
+    const BOUNDS_X = 410;
+    const BOUNDS_Z = 330;
+    const GROUND_Y = 0.25;
+    const GRAVITY = 34;
+    const JUMP_VEL = 13.5;
 
+    // Web Audio SFX + Browser Voiceover (zero external files!)
+    let sfxEnabled = true;
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, endFreq, dur, type = 'triangle', vol = 0.14) {
+      if (!sfxEnabled) return;
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      const now = audioCtx.currentTime;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+    const sfx = {
+      jump: () => playTone(190, 420, 0.16, 'sine', 0.12),
+      slap: () => playTone(260, 55, 0.11, 'sawtooth', 0.22),
+      hit: () => playTone(140, 42, 0.16, 'square', 0.18),
+      cash: () => { playTone(660, 880, 0.09, 'sine', 0.12); setTimeout(() => playTone(880, 1200, 0.14, 'sine', 0.11), 80); },
+      car: () => playTone(95, 160, 0.28, 'sawtooth', 0.12),
+      step: () => playTone(90, 60, 0.045, 'triangle', 0.045),
+      ko: () => { playTone(320, 90, 0.28, 'sawtooth', 0.2); speak('Knockout!'); }
+    };
+    function speak(text) {
+      if (!sfxEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.08; u.pitch = 1.0; u.volume = 0.85;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    }
+
+    const soundBtn = document.getElementById('soundBtn');
+    soundBtn.onclick = () => {
+      sfxEnabled = !sfxEnabled;
+      soundBtn.textContent = sfxEnabled ? '🔊 SFX' : '🔇 MUTE';
+    };
+
+    // Three.js Renderer & Scene
     const canvas = document.getElementById('gameCanvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.32;
+    renderer.toneMappingExposure = 1.28;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9ec9ee);
-    scene.fog = new THREE.Fog(0xbad6ef, 180, 720);
+    scene.fog = new THREE.Fog(0xbcd8f2, 160, 650);
 
-    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 1200);
-    camera.position.set(START_X - 18, 22, 0);
-
-    // Bright sunny Chattogram daylight
-    const hemi = new THREE.HemisphereLight(0xeef6ff, 0x9ca3af, 1.75);
-    scene.add(hemi);
+    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.2, 1200);
+    scene.add(new THREE.HemisphereLight(0xf0f7ff, 0x9ca3af, 1.75));
     const sun = new THREE.DirectionalLight(0xfff4d6, 2.0);
     sun.position.set(160, 260, 140);
     scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xbae6fd, 0.65);
+    const fill = new THREE.DirectionalLight(0xbae6fd, 0.6);
     fill.position.set(-160, 120, -140);
     scene.add(fill);
 
-    // Finish arch above the flyover
-    const finishGroup = new THREE.Group();
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x166534, emissiveIntensity: 0.6 });
-    const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), archMat);
-    leftPost.position.set(0, 4.5, -5.0);
-    const rightPost = leftPost.clone();
-    rightPost.position.z = 5.0;
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 11.2), archMat);
-    topBar.position.set(0, 8.8, 0);
-    finishGroup.add(leftPost, rightPost, topBar);
-    finishGroup.position.set(FINISH_X, 8.4, 0);
-    scene.add(finishGroup);
-
-    // Stylized 3D Runner Builder
-    function makeRunner(jerseyColor) {
+    // Character Builder
+    function makeCharacter(shirtColor, pantsColor = 0x1e293b) {
       const g = new THREE.Group();
-      const skin = new THREE.MeshStandardMaterial({ color: 0xd9a074 });
-      const jersey = new THREE.MeshStandardMaterial({ color: jerseyColor, roughness: 0.45 });
-      const pants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const skin = new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.6 });
+      const shirt = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.45 });
+      const pants = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.75 });
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.75), jersey);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.42), shirt);
       torso.position.y = 1.35;
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skin);
-      head.position.y = 2.02;
+      head.position.y = 2.05;
 
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.82, 0.24), pants);
-      legL.position.set(0, 0.55, -0.19);
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.24), pants);
+      legL.position.set(-0.16, 0.5, 0);
       const legR = legL.clone();
-      legR.position.z = 0.19;
+      legR.position.x = 0.16;
 
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.68, 0.2), jersey);
-      armL.position.set(0, 1.32, -0.49);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.2), shirt);
+      armL.position.set(-0.44, 1.32, 0);
       const armR = armL.clone();
-      armR.position.z = 0.49;
+      armR.position.x = 0.44;
 
       g.add(torso, head, legL, legR, armL, armR);
-      g.userData = { legL, legR, armL, armR };
-      // Face +X
+      g.userData = { legL, legR, armL, armR, punchT: 0 };
       return g;
     }
 
-    const meMesh = makeRunner(0x38bdf8);
-    const opMesh = makeRunner(0xfbbf24);
+    function makeVehicle(bodyColor, isCng = false) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.35, metalness: 0.25 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.7 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+
+      const w = isCng ? 1.5 : 2.1;
+      const l = isCng ? 2.5 : 4.2;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.75, l), bodyMat);
+      base.position.y = 0.7;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.75, l * (isCng ? 0.68 : 0.52)), isCng ? bodyMat : glassMat);
+      cab.position.set(0, 1.38, isCng ? -0.1 : -0.2);
+
+      const wheels = [
+        [-w / 2, 0.38, l * 0.32], [w / 2, 0.38, l * 0.32],
+        [-w / 2, 0.38, -l * 0.32], [w / 2, 0.38, -l * 0.32]
+      ];
+      wheels.forEach(([wx, wy, wz]) => {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12), wheelMat);
+        wh.rotation.z = Math.PI / 2;
+        wh.position.set(wx, wy, wz);
+        g.add(wh);
+      });
+      g.add(base, cab);
+      return g;
+    }
+
+    // Player & Friend
+    const meMesh = makeCharacter(0x38bdf8);
+    const opMesh = makeCharacter(0xfbbf24);
     opMesh.visible = false;
     scene.add(meMesh, opMesh);
 
-    // Dynamic props (obstacles & coins)
-    const courseGroup = new THREE.Group();
-    scene.add(courseGroup);
-    let obstacles = [];
-    let coins = [];
+    // Street Shops (GEC, Sanmar, WASA, 2 No Gate)
+    const shops = [
+      { x: 18, z: 24, label: 'Sanmar Corner Shop' },
+      { x: -165, z: 20, label: 'WASA Tea Stall' },
+      { x: 170, z: 20, label: '2 No Gate Market' },
+      { x: 40, z: -26, label: 'GEC North Plaza' }
+    ];
+    shops.forEach((s) => {
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.2, 0.22, 24),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.45 })
+      );
+      ring.position.set(s.x, GROUND_Y + 0.12, s.z);
+      const pillar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 4.5, 8),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.65 })
+      );
+      pillar.position.set(s.x, GROUND_Y + 2.3, s.z);
+      scene.add(ring, pillar);
+    });
 
-    const barMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x7f1d1d, emissiveIntensity: 0.35, roughness: 0.4 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-    const coinMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.2 });
+    // Spawn Drivable Cars & Green CNGs
+    const vehicles = [
+      { x: -8, z: 18, yaw: Math.PI / 2, speed: 0, color: 0x16a34a, isCng: true, name: 'Green CNG' },
+      { x: 26, z: 14, yaw: -Math.PI / 2, speed: 0, color: 0xef4444, isCng: false, name: 'Red Sedan' },
+      { x: -110, z: 16, yaw: Math.PI / 2, speed: 0, color: 0xeab308, isCng: false, name: 'Yellow Taxi' },
+      { x: 115, z: 16, yaw: -Math.PI / 2, speed: 0, color: 0x22c55e, isCng: true, name: 'CNG Auto' }
+    ].map((v) => {
+      const mesh = makeVehicle(v.color, v.isCng);
+      mesh.position.set(v.x, GROUND_Y, v.z);
+      mesh.rotation.y = v.yaw;
+      scene.add(mesh);
+      return { ...v, mesh, driver: null };
+    });
 
-    let deckY = 8.4;
-    let cityLoaded = false;
+    // Spawn Random AI Pedestrians around GEC & CDA Avenue
+    const npcColors = [0xf43f5e, 0xa855f7, 0xf97316, 0x10b981, 0x64748b, 0xec4899, 0x06b6d4];
+    const npcs = [];
+    for (let i = 0; i < 22; i++) {
+      const cx = (Math.random() - 0.5) * 260;
+      const cz = (Math.random() > 0.5 ? 1 : -1) * (14 + Math.random() * 26);
+      const mesh = makeCharacter(npcColors[i % npcColors.length], 0x334155);
+      mesh.position.set(cx, GROUND_Y, cz);
+      scene.add(mesh);
+      npcs.push({
+        x: cx, z: cz, yaw: Math.random() * Math.PI * 2, speed: 2.8 + Math.random() * 1.8,
+        hp: 45, maxHp: 45, timer: Math.random() * 4, mesh, alive: true, respawn: 0, hitFlash: 0
+      });
+    }
 
+    // Load User's Blender 3D City (city.glb)
     const overlay = document.getElementById('overlay');
     const loadBar = document.getElementById('loadBar');
     const statusEl = document.getElementById('status');
-    const resultBanner = document.getElementById('resultBanner');
-    const myScoreEl = document.getElementById('myScore');
-    const opScoreEl = document.getElementById('opScore');
-    const distEl = document.getElementById('distEl');
-    const landmarkEl = document.getElementById('landmarkEl');
-    const roomBadge = document.getElementById('roomBadge');
-    const roomInput = document.getElementById('roomInput');
     const btnSolo = document.getElementById('btnSolo');
     const btnCreate = document.getElementById('btnCreate');
     const btnJoin = document.getElementById('btnJoin');
 
-    const loader = new GLTFLoader();
-    loader.load(
+    new GLTFLoader().load(
       './city.glb',
       (gltf) => {
         const city = gltf.scene;
-        scene.add(city);
-        city.updateMatrixWorld(true);
-
-        // Raycast down onto FlyoverGirder880m to find exact deck Y & lift dark asphalt slightly
-        const rc = new THREE.Raycaster();
-        let girder = null;
         city.traverse((obj) => {
-          if (obj.isMesh && obj.name.includes('FlyoverGirder')) {
-            girder = obj;
-            if (obj.material && obj.material.color) {
-              obj.material.color.setHex(0x6b7280);
-              obj.material.roughness = 0.85;
-            }
-          }
-          if (obj.isMesh && obj.name.includes('CityGroundRoads') && obj.material && obj.material.color) {
-            obj.material.color.setHex(0x5b6472);
+          if (obj.isMesh && obj.material && obj.material.color) {
+            if (obj.name.includes('FlyoverGirder')) obj.material.color.setHex(0x6b7280);
+            if (obj.name.includes('CityGroundRoads')) obj.material.color.setHex(0x525c6b);
           }
         });
-        if (girder) {
-          rc.set(new THREE.Vector3(0, 60, -2.5), new THREE.Vector3(0, -1, 0));
-          const hits = rc.intersectObject(girder, true);
-          if (hits.length > 0) deckY = hits[0].point.y;
-        }
-        finishGroup.position.y = deckY;
-        meMesh.position.set(START_X, deckY, LANES[1]);
-        opMesh.position.set(START_X, deckY, LANES[2]);
-
-        cityLoaded = true;
+        scene.add(city);
         loadBar.style.width = '100%';
-        statusEl.textContent = 'Ready! Choose Solo Race or Create / Join a Room.';
+        statusEl.textContent = 'Ready! Explore Chattogram Solo or with a Friend.';
         btnSolo.disabled = false;
         btnCreate.disabled = false;
         btnJoin.disabled = false;
@@ -301,155 +405,214 @@
           statusEl.textContent = `Loading 3D Chattogram... ${pct}%`;
         }
       },
-      (err) => {
-        console.error(err);
-        statusEl.textContent = 'Failed to load city.glb. Make sure you run via a local web server.';
-      }
+      () => { statusEl.textContent = 'Failed to load city.glb.'; }
     );
 
-    // Seeded PRNG so both players get identical obstacles & coins
-    let rngSeed = 12345;
-    function nextRand() {
-      rngSeed |= 0; rngSeed = (rngSeed + 0x6D2B79F5) | 0;
-      let t = Math.imul(rngSeed ^ (rngSeed >>> 15), 1 | rngSeed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    // State
+    let started = false, onlineMode = false, isHost = false;
+    let peer = null, conn = null, frameCount = 0;
+    let camYaw = Math.PI, camPitch = 0.32, dragging = false, lastX = 0, lastY = 0;
+    let stepTimer = 0;
+
+    const me = {
+      x: 0, y: GROUND_Y, z: 22, vy: 0, yaw: Math.PI,
+      hp: 100, maxHp: 100, cash: 100, kos: 0,
+      speedMult: 1, dmg: 25, inVehicle: null, onGround: true, moving: false
+    };
+    const op = { x: 4, y: GROUND_Y, z: 22, yaw: Math.PI, hp: 100, seen: false, punching: false };
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!started) return;
+      if (e.code === 'Space') { e.preventDefault(); doJump(); }
+      if (e.code === 'KeyF') doPunch();
+      if (e.code === 'KeyV') toggleVehicle();
+      if (e.code === 'KeyE') toggleShop();
+      if (e.code === 'Escape') shopModal.style.display = 'none';
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // Drag to orbit camera
+    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging || !started) return;
+      camYaw -= (e.clientX - lastX) * 0.0065;
+      camPitch = Math.max(0.12, Math.min(0.95, camPitch + (e.clientY - lastY) * 0.0045));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+
+    // Touch buttons
+    document.getElementById('tFight').addEventListener('pointerdown', (e) => { e.preventDefault(); doPunch(); });
+    document.getElementById('tCar').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleVehicle(); });
+    document.getElementById('tShop').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleShop(); });
+    document.getElementById('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+
+    // HUD & Shop
+    const hpBar = document.getElementById('hpBar');
+    const cashEl = document.getElementById('cashEl');
+    const koEl = document.getElementById('koEl');
+    const pwrEl = document.getElementById('pwrEl');
+    const areaEl = document.getElementById('areaEl');
+    const promptEl = document.getElementById('prompt');
+    const roomBadge = document.getElementById('roomBadge');
+    const shopModal = document.getElementById('shopModal');
+    const shopCash = document.getElementById('shopCash');
+
+    function updateHud() {
+      hpBar.style.width = Math.max(0, (me.hp / me.maxHp) * 100) + '%';
+      cashEl.textContent = me.cash;
+      shopCash.textContent = me.cash;
+      koEl.textContent = me.kos;
+      pwrEl.textContent = Math.round(me.dmg / 25);
+      if (me.x < -120) areaEl.textContent = 'WASA Circle';
+      else if (me.x > 120) areaEl.textContent = '2 No Gate';
+      else if (me.z < -25) areaEl.textContent = 'Probartak / North GEC';
+      else areaEl.textContent = 'GEC Circle • Sanmar';
     }
 
-    function buildCourse(seed) {
-      while (courseGroup.children.length) courseGroup.remove(courseGroup.children[0]);
-      obstacles = [];
-      coins = [];
-      rngSeed = seed;
+    function nearShop() {
+      return shops.find((s) => Math.hypot(me.x - s.x, me.z - s.z) < 5.5);
+    }
+    function nearVehicle() {
+      return vehicles.find((v) => Math.hypot(me.x - v.x, me.z - v.z) < 4.5);
+    }
 
-      for (let x = START_X + 40; x < FINISH_X - 24; x += 22 + Math.floor(nextRand() * 14)) {
-        const laneIdx = Math.floor(nextRand() * LANES.length);
-        const z = LANES[laneIdx];
-        const isTall = nextRand() > 0.72;
-        const w = 1.0, h = isTall ? 1.85 : 1.15, d = 1.55;
-
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), barMat);
-        bar.position.set(x, deckY + h / 2, z);
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.25, d + 0.04), stripeMat);
-        stripe.position.set(0, h * 0.2, 0);
-        bar.add(stripe);
-        courseGroup.add(bar);
-        obstacles.push({ x, z, w, h, d, mesh: bar });
-
-        // Place coins in another lane
-        const coinLane = (laneIdx + 1 + Math.floor(nextRand() * (LANES.length - 1))) % LANES.length;
-        const cz = LANES[coinLane];
-        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16), coinMat);
-        coin.rotation.x = Math.PI / 2;
-        coin.position.set(x, deckY + 1.25, cz);
-        courseGroup.add(coin);
-        coins.push({ x, z: cz, y: deckY + 1.25, mesh: coin, taken: false });
+    function toggleShop() {
+      if (shopModal.style.display === 'flex') { shopModal.style.display = 'none'; return; }
+      if (nearShop()) {
+        updateHud();
+        shopModal.style.display = 'flex';
       }
     }
+    document.getElementById('closeShop').onclick = () => { shopModal.style.display = 'none'; };
+    document.getElementById('buyHeal').onclick = () => {
+      if (me.cash >= 40) { me.cash -= 40; me.hp = Math.min(me.maxHp, me.hp + 50); sfx.cash(); speak('Health restored'); updateHud(); }
+    };
+    document.getElementById('buySpeed').onclick = () => {
+      if (me.cash >= 80) { me.cash -= 80; me.speedMult += 0.25; sfx.cash(); speak('Speed upgraded'); updateHud(); }
+    };
+    document.getElementById('buyPower').onclick = () => {
+      if (me.cash >= 120) { me.cash -= 120; me.dmg += 15; sfx.cash(); speak('Super slap unlocked'); updateHud(); }
+    };
 
-    // Game & network state
-    let peer = null, conn = null, isHost = false, onlineMode = false;
-    let state = 'idle'; // idle | running | finished
-    let frameCount = 0;
-    let rawScore = 0;
-    const me = { x: START_X, y: deckY, z: LANES[1], vy: 0, lane: 1, jumps: 0, score: 0, speed: 24, finished: false, crashed: false };
-    const op = { x: START_X, y: deckY, z: LANES[2], score: 0, finished: false, crashed: false, seen: false };
-
-    function startMatch(seed, isOnline) {
-      onlineMode = isOnline;
-      buildCourse(seed);
-      state = 'running';
-      frameCount = 0;
-      rawScore = 0;
-      me.x = START_X; me.y = deckY; me.lane = 1; me.z = LANES[1]; me.vy = 0;
-      me.jumps = 0; me.score = 0; me.speed = 24; me.finished = false; me.crashed = false;
-      op.x = START_X; op.y = deckY; op.z = LANES[2]; op.score = 0; op.finished = false; op.crashed = false; op.seen = isOnline;
-      opMesh.visible = isOnline;
-      meMesh.position.set(me.x, me.y, me.z);
-      opMesh.position.set(op.x, op.y, op.z);
-      overlay.style.display = 'none';
-      resultBanner.style.display = 'none';
-      myScoreEl.textContent = '0';
-      opScoreEl.textContent = isOnline ? '0' : '-';
+    function doJump() {
+      if (me.inVehicle) return;
+      if (me.onGround) { me.vy = JUMP_VEL; me.onGround = false; sfx.jump(); }
     }
 
-    function send(data) {
-      if (conn && conn.open) conn.send(data);
-    }
-
-    function endMatch(message) {
-      state = 'finished';
-      overlay.style.display = 'flex';
-      resultBanner.style.display = 'block';
-      resultBanner.textContent = message;
-      statusEl.textContent = onlineMode
-        ? (isHost ? 'Click Create Room or Solo Race to play again.' : 'Waiting for host or click Solo Race.')
-        : 'Want to beat your score or invite a friend?';
-    }
-
-    function checkRaceEnd() {
-      if (!onlineMode) {
-        if (me.finished) endMatch(`Finished! Score: ${me.score} 🎉`);
-        else if (me.crashed) endMatch(`Crashed! Score: ${me.score}`);
+    function toggleVehicle() {
+      if (me.inVehicle) {
+        me.x = me.inVehicle.x + 2.4;
+        me.z = me.inVehicle.z;
+        me.y = GROUND_Y;
+        me.inVehicle.driver = null;
+        me.inVehicle = null;
+        meMesh.visible = true;
+        sfx.car();
         return;
       }
-      if (me.finished && !op.finished) {
-        endMatch(`You Won! 🎉 (${me.score} vs ${op.score})`);
-      } else if (op.finished && !me.finished) {
-        endMatch(`Friend Won! (${me.score} vs ${op.score})`);
-      } else if (me.crashed && op.crashed) {
-        const msg = me.score > op.score ? 'You Win on Score! 🎉' : (op.score > me.score ? 'Friend Wins on Score!' : "It's a Tie!");
-        endMatch(`${msg} (${me.score} vs ${op.score})`);
+      const v = nearVehicle();
+      if (v) {
+        me.inVehicle = v;
+        v.driver = 'me';
+        meMesh.visible = false;
+        sfx.car();
+        speak(`${v.name} hijacked!`);
       }
     }
 
+    function doPunch() {
+      if (me.inVehicle) return;
+      meMesh.userData.punchT = 0.28;
+      sfx.slap();
+      const fx = Math.sin(me.yaw);
+      const fz = Math.cos(me.yaw);
+
+      // Hit nearby NPCs
+      for (const n of npcs) {
+        if (!n.alive) continue;
+        const dist = Math.hypot(n.x - me.x, n.z - me.z);
+        if (dist < 3.6) {
+          n.hp -= me.dmg;
+          n.x += fx * 2.2;
+          n.z += fz * 2.2;
+          n.hitFlash = 0.2;
+          sfx.hit();
+          if (n.hp <= 0) {
+            n.alive = false;
+            n.mesh.visible = false;
+            n.respawn = 10;
+            me.kos++;
+            me.cash += 35;
+            sfx.ko();
+            updateHud();
+          }
+        }
+      }
+      // Hit friend online
+      if (onlineMode && op.seen && Math.hypot(op.x - me.x, op.z - me.z) < 3.8) {
+        send({ type: 'hit', dmg: me.dmg });
+        sfx.hit();
+      }
+    }
+
+    // Multiplayer (PeerJS)
+    function send(d) { if (conn && conn.open) conn.send(d); }
     function bindConn(c) {
       conn = c;
       conn.on('open', () => {
-        statusEl.textContent = 'Connected! Launching race...';
-        if (isHost) {
-          const seed = Math.floor(Math.random() * 999999);
-          send({ type: 'start', seed });
-          startMatch(seed, true);
-        }
+        onlineMode = true;
+        opMesh.visible = true;
+        op.seen = true;
+        startGame();
+        speak('Friend connected!');
       });
       conn.on('data', (d) => {
-        if (d.type === 'start') startMatch(d.seed, true);
         if (d.type === 'state') {
-          op.x = d.x; op.y = d.y; op.z = d.z; op.score = d.score;
-          op.finished = d.finished; op.crashed = d.crashed; op.seen = true;
-          opScoreEl.textContent = d.score;
-          if (state === 'running') checkRaceEnd();
+          op.x = d.x; op.y = d.y; op.z = d.z; op.yaw = d.yaw;
+          op.punching = d.punching; op.seen = true;
+        }
+        if (d.type === 'hit') {
+          me.hp -= d.dmg;
+          sfx.hit();
+          if (me.hp <= 0) {
+            me.hp = me.maxHp; me.x = 0; me.z = 22; me.y = GROUND_Y;
+            speak('Knocked out! Respawning at GEC Circle.');
+          }
+          updateHud();
         }
       });
-      conn.on('close', () => {
-        onlineMode = false;
-        opMesh.visible = false;
-        roomBadge.textContent = '';
-      });
+      conn.on('close', () => { onlineMode = false; opMesh.visible = false; roomBadge.textContent = ''; });
     }
 
     function genCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     }
+    function startGame() {
+      started = true;
+      overlay.style.display = 'none';
+      ensureAudio();
+      updateHud();
+      speak('Welcome to Chattogram Action Mode!');
+    }
 
-    btnSolo.onclick = () => startMatch(Math.floor(Math.random() * 999999), false);
-
+    btnSolo.onclick = () => startGame();
     btnCreate.onclick = () => {
       if (peer) peer.destroy();
       const code = genCode();
       isHost = true;
       roomBadge.textContent = 'ROOM ' + code;
-      statusEl.textContent = `Room "${code}" ready! Share this code with your friend.`;
+      statusEl.textContent = `Share code "${code}" with your friend!`;
       peer = new Peer(PREFIX + code);
       peer.on('connection', bindConn);
       peer.on('error', (e) => { statusEl.textContent = 'Network error: ' + e.type; });
     };
-
     btnJoin.onclick = () => {
-      const code = roomInput.value.trim().toUpperCase();
-      if (code.length < 4) { statusEl.textContent = 'Enter a valid 5-character room code.'; return; }
+      const code = document.getElementById('roomInput').value.trim().toUpperCase();
+      if (code.length < 4) return;
       if (peer) peer.destroy();
       isHost = false;
       roomBadge.textContent = 'ROOM ' + code;
@@ -459,38 +622,46 @@
       peer.on('error', (e) => { statusEl.textContent = 'Join failed: ' + e.type; });
     };
 
-    // Controls
-    function moveLane(dir) {
-      if (state !== 'running' || me.crashed || me.finished) return;
-      me.lane = Math.max(0, Math.min(LANES.length - 1, me.lane + dir));
-    }
-    function doJump() {
-      if (state !== 'running' || me.crashed || me.finished) return;
-      if (me.jumps < 2) { me.vy = JUMP_VEL; me.jumps++; }
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); doJump(); }
-      if (['ArrowLeft', 'KeyA'].includes(e.code)) { e.preventDefault(); moveLane(-1); }
-      if (['ArrowRight', 'KeyD'].includes(e.code)) { e.preventDefault(); moveLane(1); }
-    });
-    document.getElementById('tLeft').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(-1); });
-    document.getElementById('tRight').addEventListener('pointerdown', (e) => { e.preventDefault(); moveLane(1); });
-    document.getElementById('tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
-
-    function animateLimbs(mesh, t, active) {
+    // Limb animation
+    function animateChar(mesh, t, moving, dt) {
       const { legL, legR, armL, armR } = mesh.userData;
-      const swing = active ? Math.sin(t * 14) * 0.75 : 0;
-      legL.rotation.z = swing;
-      legR.rotation.z = -swing;
-      armL.rotation.z = -swing * 0.85;
-      armR.rotation.z = swing * 0.85;
+      const swing = moving ? Math.sin(t * 11) * 0.65 : 0;
+      legL.rotation.x = swing;
+      legR.rotation.x = -swing;
+      if (mesh.userData.punchT > 0) {
+        mesh.userData.punchT = Math.max(0, mesh.userData.punchT - dt);
+        armR.rotation.x = -1.6;
+        armL.rotation.x = swing * 0.4;
+      } else {
+        armL.rotation.x = -swing * 0.75;
+        armR.rotation.x = swing * 0.75;
+      }
     }
 
-    function updateLandmark(x) {
-      if (x < -120) landmarkEl.textContent = 'Near WASA';
-      else if (x < 110) landmarkEl.textContent = 'GEC Circle • Sanmar Ocean City';
-      else landmarkEl.textContent = 'Approaching 2 No Gate';
+    // Minimap Radar
+    const radarCtx = document.getElementById('radar').getContext('2d');
+    function drawRadar() {
+      const r = 66, scale = 0.42;
+      radarCtx.clearRect(0, 0, 132, 132);
+      radarCtx.save();
+      radarCtx.beginPath(); radarCtx.arc(r, r, r - 2, 0, Math.PI * 2); radarCtx.clip();
+      radarCtx.fillStyle = 'rgba(15,23,42,0.75)'; radarCtx.fillRect(0, 0, 132, 132);
+      // CDA Ave horizontal strip
+      radarCtx.fillStyle = 'rgba(148,163,184,0.28)';
+      radarCtx.fillRect(0, r + (0 - me.z) * scale - 6, 132, 12);
+
+      const dot = (wx, wz, col, sz) => {
+        const dx = (wx - me.x) * scale, dz = (wz - me.z) * scale;
+        radarCtx.fillStyle = col;
+        radarCtx.beginPath(); radarCtx.arc(r + dx, r + dz, sz, 0, Math.PI * 2); radarCtx.fill();
+      };
+      shops.forEach((s) => dot(s.x, s.z, '#22c55e', 4));
+      vehicles.forEach((v) => dot(v.x, v.z, '#fb923c', 3.5));
+      npcs.forEach((n) => { if (n.alive) dot(n.x, n.z, 'rgba(255,255,255,0.6)', 2); });
+      if (onlineMode && op.seen) dot(op.x, op.z, '#fbbf24', 4.5);
+      radarCtx.fillStyle = '#38bdf8';
+      radarCtx.beginPath(); radarCtx.arc(r, r, 4.5, 0, Math.PI * 2); radarCtx.fill();
+      radarCtx.restore();
     }
 
     const clock = new THREE.Clock();
@@ -499,85 +670,96 @@
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
 
-      if (state === 'idle') {
-        // Gentle flyover preview around GEC Circle & Sanmar
-        const angle = elapsed * 0.14;
-        camera.position.set(Math.sin(angle) * 75, 42, Math.cos(angle) * 65);
-        camera.lookAt(0, 12, 0);
+      if (!started) {
+        const a = elapsed * 0.14;
+        camera.position.set(Math.sin(a) * 65, 34, Math.cos(a) * 65 + 10);
+        camera.lookAt(0, 10, 0);
         renderer.render(scene, camera);
         return;
       }
 
-      if (state === 'running' && !me.crashed && !me.finished) {
-        me.speed = Math.min(36, me.speed + dt * 0.35);
-        me.x += me.speed * dt;
-        me.z += (LANES[me.lane] - me.z) * Math.min(1, dt * 12);
+      // Movement
+      const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      me.moving = false;
 
+      if (me.inVehicle) {
+        const v = me.inVehicle;
+        v.speed = THREE.MathUtils.lerp(v.speed, fwd * 28, dt * 3.5);
+        if (Math.abs(v.speed) > 0.6) v.yaw -= str * dt * 2.2 * Math.sign(v.speed);
+        v.x = THREE.MathUtils.clamp(v.x + Math.sin(v.yaw) * v.speed * dt, -BOUNDS_X, BOUNDS_X);
+        v.z = THREE.MathUtils.clamp(v.z + Math.cos(v.yaw) * v.speed * dt, -BOUNDS_Z, BOUNDS_Z);
+        v.mesh.position.set(v.x, GROUND_Y, v.z);
+        v.mesh.rotation.y = v.yaw;
+        me.x = v.x; me.z = v.z; me.yaw = v.yaw;
+        camYaw = THREE.MathUtils.lerp(camYaw, v.yaw + Math.PI, dt * 2.5);
+      } else {
+        const speed = (keys.ShiftLeft || keys.ShiftRight ? 16 : 9.5) * me.speedMult;
+        if (fwd !== 0 || str !== 0) {
+          const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+          const mx = (-sinY * fwd + cosY * str);
+          const mz = (-cosY * fwd - sinY * str);
+          const len = Math.hypot(mx, mz) || 1;
+          me.x = THREE.MathUtils.clamp(me.x + (mx / len) * speed * dt, -BOUNDS_X, BOUNDS_X);
+          me.z = THREE.MathUtils.clamp(me.z + (mz / len) * speed * dt, -BOUNDS_Z, BOUNDS_Z);
+          me.yaw = Math.atan2(mx, mz);
+          me.moving = true;
+          stepTimer -= dt;
+          if (me.onGround && stepTimer <= 0) { sfx.step(); stepTimer = keys.ShiftLeft ? 0.24 : 0.36; }
+        }
         me.vy -= GRAVITY * dt;
         me.y += me.vy * dt;
-        if (me.y <= deckY) {
-          me.y = deckY; me.vy = 0; me.jumps = 0;
-        }
-
-        rawScore += dt * 20;
-        me.score = Math.floor(rawScore);
-        myScoreEl.textContent = me.score;
-        distEl.textContent = Math.max(0, Math.round(FINISH_X - me.x)) + 'm';
-        updateLandmark(me.x);
-
-        // Collision with obstacles
-        for (const o of obstacles) {
-          if (Math.abs(me.x - o.x) < 0.75 && Math.abs(me.z - o.z) < 0.9 && (me.y - deckY) < o.h - 0.15) {
-            me.crashed = true;
-            send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: false, crashed: true });
-            checkRaceEnd();
-            break;
-          }
-        }
-
-        // Collect coins
-        for (const c of coins) {
-          c.mesh.rotation.z += dt * 3.5;
-          if (!c.taken && Math.abs(me.x - c.x) < 1.4 && Math.abs(me.z - c.z) < 1.1 && Math.abs(me.y + 1.1 - c.y) < 1.6) {
-            c.taken = true;
-            c.mesh.visible = false;
-            rawScore += 50;
-            me.score = Math.floor(rawScore);
-            myScoreEl.textContent = me.score;
-          }
-        }
-
-        // Finish line check
-        if (me.x >= FINISH_X) {
-          me.finished = true;
-          rawScore += 200;
-          me.score = Math.floor(rawScore);
-          myScoreEl.textContent = me.score;
-          send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: true, crashed: false });
-          checkRaceEnd();
-        }
+        if (me.y <= GROUND_Y) { me.y = GROUND_Y; me.vy = 0; me.onGround = true; }
+        meMesh.position.set(me.x, me.y, me.z);
+        meMesh.rotation.y = me.yaw;
+        animateChar(meMesh, elapsed, me.moving && me.onGround, dt);
       }
 
-      // Sync multiplayer every 2 frames
+      // Context prompt
+      const sNear = nearShop(), vNear = !me.inVehicle ? nearVehicle() : null;
+      if (me.inVehicle) { promptEl.style.display = 'block'; promptEl.textContent = 'Press V to Exit Vehicle'; }
+      else if (vNear) { promptEl.style.display = 'block'; promptEl.textContent = `Press V to Hijack ${vNear.name}`; }
+      else if (sNear) { promptEl.style.display = 'block'; promptEl.textContent = `Press E to Open ${sNear.label}`; }
+      else promptEl.style.display = 'none';
+
+      // Update AI Pedestrians
+      for (const n of npcs) {
+        if (!n.alive) {
+          n.respawn -= dt;
+          if (n.respawn <= 0) { n.alive = true; n.hp = n.maxHp; n.mesh.visible = true; }
+          continue;
+        }
+        n.timer -= dt;
+        if (n.timer <= 0) { n.yaw = Math.random() * Math.PI * 2; n.timer = 2.5 + Math.random() * 4; }
+        n.x = THREE.MathUtils.clamp(n.x + Math.sin(n.yaw) * n.speed * dt, -340, 340);
+        n.z = THREE.MathUtils.clamp(n.z + Math.cos(n.yaw) * n.speed * dt, -260, 260);
+        n.mesh.position.set(n.x, GROUND_Y, n.z);
+        n.mesh.rotation.y = n.yaw;
+        animateChar(n.mesh, elapsed, true, dt);
+      }
+
+      // Sync online friend
       frameCount++;
-      if (onlineMode && frameCount % 2 === 0 && state === 'running') {
-        send({ type: 'state', x: me.x, y: me.y, z: me.z, score: me.score, finished: me.finished, crashed: me.crashed });
+      if (onlineMode && frameCount % 2 === 0) {
+        send({ type: 'state', x: me.x, y: me.y, z: me.z, yaw: me.yaw, punching: meMesh.userData.punchT > 0 });
       }
-
-      // Update meshes
-      meMesh.position.set(me.x, me.y, me.z);
-      animateLimbs(meMesh, elapsed, state === 'running' && !me.crashed && !me.finished && me.y <= deckY + 0.1);
-
       if (onlineMode && op.seen) {
-        opMesh.position.lerp(new THREE.Vector3(op.x, op.y, op.z), 0.35);
-        animateLimbs(opMesh, elapsed, !op.crashed && !op.finished);
+        opMesh.position.lerp(new THREE.Vector3(op.x, op.y, op.z), 0.3);
+        opMesh.rotation.y = op.yaw;
+        if (op.punching) opMesh.userData.punchT = 0.2;
+        animateChar(opMesh, elapsed, true, dt);
       }
 
-      // Smooth chase camera looking ahead along the Chattogram flyover
-      const camTarget = new THREE.Vector3(me.x - 13.5, Math.max(deckY + 6.5, me.y + 6.0), me.z * 0.45);
-      camera.position.lerp(camTarget, Math.min(1, dt * 8));
-      camera.lookAt(me.x + 22, deckY + 2.2, me.z * 0.35);
+      // Orbit third-person chase camera
+      const dist = me.inVehicle ? 13.5 : 10.5;
+      const cx = me.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
+      const cy = me.y + 3.2 + Math.sin(camPitch) * dist;
+      const cz = me.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
+      camera.lookAt(me.x, me.y + 1.8, me.z);
 
+      updateHud();
+      drawRadar();
       renderer.render(scene, camera);
     }
     tick();
